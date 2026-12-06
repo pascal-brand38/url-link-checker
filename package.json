@@ -12,8 +12,9 @@
   },
   "license": "MIT",
   "author": "Pascal Brand",
-  "type": "module",
-  "main": "bin/url-link-checker.mjs",
+  "bin": {
+    "url-link-checker": "bin/url-link-checker.mjs"
+  },
   "scripts": {
     "build": "tsc --build tsconfig.json"
   },

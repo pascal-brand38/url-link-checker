@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Copyright (c) Pascal Brand
 // MIT License
 import * as cheerio from 'cheerio';
