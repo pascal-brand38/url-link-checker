@@ -1,4 +1,17 @@
+// Copyright (c) Pascal Brand
+// MIT License
 import * as cheerio from 'cheerio';
+import { program } from 'commander';
+function getArgs(argv) {
+    program
+        .name('url-link-checker')
+        .usage('node url-link-checker <options>')
+        .description('Check all links of a url address')
+        .argument('[url]', 'URL of the page to check');
+    program.parse();
+    const options = program.opts();
+    return { options, url: program.args[0] || 'https://example.com' };
+}
 async function checkAllLinks(pageUrl) {
     const res = await fetch(pageUrl);
     const html = await res.text();
@@ -62,4 +75,7 @@ async function checkAllLinks(pageUrl) {
         }
     }
 }
-await checkAllLinks('https://example.com');
+const { options, url } = getArgs(process.argv);
+console.log('Options:', options);
+console.log('Url:', url);
+await checkAllLinks(url);
