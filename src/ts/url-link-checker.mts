@@ -24,7 +24,7 @@ function getArgs(argv: string[]): OptionValues {
 async function checkAllLinks(pageUrl: string) {
   const res = await fetch(pageUrl);
   const html = await res.text();
-  const $ = cheerio.load(html);
+  const cherioLoad = cheerio.load(html);
   const urls = new Map();
 
   const add = (raw: any, source: any) => {
@@ -35,26 +35,27 @@ async function checkAllLinks(pageUrl: string) {
   };
 
   // 1. Anchors, canonical, favicons, stylesheets
-  $('a[href], link[href]').each((_, el) => {
-    const label = $(el).attr('itemprop') || $(el).attr('rel') || el.tagName;
-    add($(el).attr('href'), `<${el.tagName}> (${label})`);
+  cherioLoad('a[href], link[href]').each((_, el) => {
+    const label = cherioLoad(el).attr('itemprop') || cherioLoad(el).attr('rel') || el.tagName;
+    add(cherioLoad(el).attr('href'), `<${el.tagName}> (${label})`);
   });
 
   // 2. Images, scripts, media, iframes
-  $('img[src], script[src], video[src], source[src], iframe[src]').each((_, el) => {
-    const label = $(el).attr('itemprop') || el.tagName;
-    add($(el).attr('src'), `<${el.tagName}> (${label})`);
+  // TODO: missing srcset for <img> and <source>
+  cherioLoad('img[src], script[src], video[src], source[src], iframe[src]').each((_, el) => {
+    const label = cherioLoad(el).attr('itemprop') || el.tagName;
+    add(cherioLoad(el).attr('src'), `<${el.tagName}> (${label})`);
   });
 
   // 3. Microdata itemtype, itemid, and <meta content="...">
-  $('[itemtype]').each((_, el) => {
-    $(el).attr('itemtype')!.split(/\s+/).forEach(u => add(u, 'Microdata itemtype'));
+  cherioLoad('[itemtype]').each((_, el) => {
+    cherioLoad(el).attr('itemtype')!.split(/\s+/).forEach(u => add(u, 'Microdata itemtype'));
   });
-  $('[itemid]').each((_, el) => add($(el).attr('itemid'), 'Microdata itemid'));
-  $('meta[content]').each((_, el) => {
-    const content = $(el).attr('content');
+  cherioLoad('[itemid]').each((_, el) => add(cherioLoad(el).attr('itemid'), 'Microdata itemid'));
+  cherioLoad('meta[content]').each((_, el) => {
+    const content = cherioLoad(el).attr('content');
     if (/^(https?:\/\/|\/)/.test(content!)) {
-      const label = $(el).attr('itemprop') || $(el).attr('property') || $(el).attr('name') || 'meta';
+      const label = cherioLoad(el).attr('itemprop') || cherioLoad(el).attr('property') || cherioLoad(el).attr('name') || 'meta';
       add(content, `<meta> (${label})`);
     }
   });
@@ -65,8 +66,8 @@ async function checkAllLinks(pageUrl: string) {
     else if (Array.isArray(node)) node.forEach(item => walkJson(item, key));
     else if (node && typeof node === 'object') Object.entries(node).forEach(([k, v]) => walkJson(v, k));
   };
-  $('script[type="application/ld+json"]').each((_, el) => {
-    try { walkJson(JSON.parse($(el).html()!)); } catch {}
+  cherioLoad('script[type="application/ld+json"]').each((_, el) => {
+    try { walkJson(JSON.parse(cherioLoad(el).html()!)); } catch {}
   });
 
   // 5. Verify HTTP status for all extracted URLs
