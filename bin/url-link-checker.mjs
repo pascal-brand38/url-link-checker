@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 // Copyright (c) Pascal Brand
 // MIT License
-//
-// TODO: what's currently missing
-// - TODO: microdata
 import * as cheerio from 'cheerio';
 import { program } from 'commander';
 function getArgs(argv) {
@@ -19,6 +16,7 @@ function getArgs(argv) {
 const srcsetExtract = (srcset) => srcset.split(',').map(s => s.trim().split(/\s+/)[0]);
 const isUrl = (content) => /^(https?:\/\/)/.test(content.trim());
 const isNotDataImage = (content) => !/^data:image\//.test(content.trim());
+// TODO: missing microdata checks
 const searchfor = [
     { tag: 'a', attr: 'href' }, // anchors
     { tag: 'audio', attr: 'src' }, // audios
@@ -63,6 +61,23 @@ class UrlsAccessed {
             });
         });
     }
+    async checkLinks() {
+        let isSuccess = true;
+        for (const [url, source] of this.urls) {
+            try {
+                let check = await fetch(url, { method: 'HEAD' });
+                if (check.status === 405)
+                    check = await fetch(url, { method: 'GET' });
+                console.log(`[${check.status}] ${source.padEnd(28)} -> ${url}`);
+                isSuccess = isSuccess && (check.status === 200);
+            }
+            catch (err) {
+                console.log(`[ERR] ${source.padEnd(28)} -> ${url} (${err.message})`);
+                isSuccess = false;
+            }
+        }
+        return isSuccess;
+    }
     add(raw, source) {
         if (!raw || /^(#|mailto:|tel:|javascript:)/.test(raw.trim()))
             return;
@@ -87,42 +102,35 @@ async function checkAllLinks(pageUrl) {
     const cherioLoad = urls.getCherioLoad();
     if (!cherioLoad) {
         console.error('Failed to load the page content.');
-        return;
+        return false;
     }
     urls.extractUrls();
-    // 4. JSON-LD blocks
-    // const walkJson = (node: any, key = 'JSON-LD') => {
-    //   if (typeof node === 'string' && /^https?:\/\//.test(node)) urls.add(node, `JSON-LD (${key})`);
-    //   else if (Array.isArray(node)) node.forEach(item => walkJson(item, key));
-    //   else if (node && typeof node === 'object') Object.entries(node).forEach(([k, v]) => walkJson(v, k));
-    // };
-    // cherioLoad('script[type="application/ld+json"]').each((_, el) => {
-    //   try { walkJson(JSON.parse(cherioLoad(el).html()!)); } catch {}
-    // });
-    // 5. Verify HTTP status for all extracted URLs
-    // TODO in generic way: check if the URL is reachable and log the status code
-    let error = false;
-    for (const [url, source] of urls.getUrls()) {
+    // JSON-LD blocks
+    const walkJson = (node, key = 'JSON-LD') => {
+        if (typeof node === 'string' && /^https?:\/\//.test(node))
+            urls.add(node, `JSON-LD (${key})`);
+        else if (Array.isArray(node))
+            node.forEach(item => walkJson(item, key));
+        else if (node && typeof node === 'object')
+            Object.entries(node).forEach(([k, v]) => walkJson(v, k));
+    };
+    cherioLoad('script[type="application/ld+json"]').each((_, el) => {
         try {
-            let check = await fetch(url, { method: 'HEAD' });
-            if (check.status === 405)
-                check = await fetch(url, { method: 'GET' });
-            console.log(`[${check.status}] ${source.padEnd(28)} -> ${url}`);
-            error = error || (check.status !== 200);
+            walkJson(JSON.parse(cherioLoad(el).html()));
         }
-        catch (err) {
-            console.log(`[ERR] ${source.padEnd(28)} -> ${url} (${err.message})`);
-            error = true;
-        }
-    }
-    if (error) {
-        console.log('FAILED: Some links are broken or unreachable.');
-    }
-    else {
-        console.log('SUCCESS: All links are reachable.');
-    }
+        catch { }
+    });
+    return await urls.checkLinks();
 }
 const { options, url } = getArgs(process.argv);
 console.log('Options:', options);
 console.log('Url:', url);
-await checkAllLinks(url);
+const isSuccess = await checkAllLinks(url);
+if (isSuccess) {
+    console.log('SUCCESS: All links are valid.');
+    process.exit(0);
+}
+else {
+    console.error('FAILED: Some links are broken.');
+    process.exit(1);
+}
