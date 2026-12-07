@@ -15,6 +15,7 @@ function getArgs(argv: string[]): OptionValues {
     .description('Check all links of a url address')
     .argument('[url]', 'URL of the page to check')
     .option('-v, --verbose', 'Enable verbose output')
+    .option('--verbose-node', 'Enable verbose output for the node in case of error. To be used for debugging purposes only.')
 
   program.parse()
 
@@ -69,7 +70,16 @@ const searchfor = [
   // https://html.spec.whatwg.org/multipage/grouping-content.html#the-ins-element
   { tag: 'ins', attr: 'cite' },
   // https://html.spec.whatwg.org/multipage/semantics.html#the-link-element
-  { tag: 'link', attr: 'href' },  // link in head: canonical, sitemap, favicons, stylesheets, preload, prefetch, etc.
+  // link in head: canonical, sitemap, favicons, stylesheets, preload, prefetch, etc.
+  {
+    tag: 'link', attr: 'href',
+    except: [
+      // ignore preconnect links as this is only the base url that is provided, not the full url of the resource
+      // as an example, we may have a preconnect link to "https://fonts.googleapis.com" which returns a 404 when direct linked,
+      // but the actual font file is loaded may be "https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxM.woff2"
+      { attr: 'rel', value: 'preconnect' }
+    ]
+  },
   { tag: 'link', attr: 'imagesrcset', extract: srcsetAttribute },
   // https://html.spec.whatwg.org/multipage/semantics.html#the-meta-element
   { tag: 'meta', attr: 'content', extract: srcsetAttribute, test: isUrl }, // meta: og:url, twitter:url, og:image, etc.
@@ -90,7 +100,7 @@ const searchfor = [
 ]
 
 class UrlsAccessed {
-  urls: Map<string, string>;
+  urls: Map<string, { source: string; el: any; }>;
   options: OptionValues;
   pageUrl: string;
   cherioLoad: cheerio.CheerioAPI | undefined;
@@ -111,16 +121,17 @@ class UrlsAccessed {
     if (!this.cherioLoad) return;
     const cherioLoad = this.cherioLoad;
 
-    searchfor.forEach(({ tag, attr, extract, test }) => {
+    searchfor.forEach(({ tag, attr, extract, test, except }) => {
       const cherioSearch = `${tag}[${attr}]`;
       const extractFn = extract || ((s: string) => [s.trim()]);  // extract the url from the attribute value
       const testFn = test || (() => true);  // test if the attribute value is a URL
       cherioLoad(cherioSearch).each((_, el) => {
         if (cherioLoad(el).attr(attr)) {
+          if (except && except.some(e => cherioLoad(el).attr(e.attr) === e.value)) return;  // skip if the element has an attribute that matches the except list
           const urls = extractFn(cherioLoad(el).attr(attr)!);
           urls.forEach(u => {
             if (testFn(u)) {
-              this.add(u, `<${tag} ${attr}=...>`);
+              this.add(u, `<${tag} ${attr}=...>`, el);
             }
           });
         }
@@ -130,16 +141,19 @@ class UrlsAccessed {
 
   async checkLinks(): Promise<boolean> {
     let isSuccess: boolean = true;
-    for (const [url, source] of this.urls) {
+    for (const [url, value] of this.urls) {
       try {
         let check = await fetch(url, { method: 'HEAD' });
         if (check.status === 405) check = await fetch(url, { method: 'GET' });
         if (this.options.verbose || check.status !== 200) {
-          console.log(`[${check.status}] ${source.padEnd(28)} -> ${url}`);
+          console.log(`[${check.status}] ${value.source.padEnd(28)} -> ${url}`);
+        }
+        if (this.options.verboseNode && check.status !== 200) {
+          console.log(value.el);
         }
         isSuccess = isSuccess && (check.status === 200);
       } catch (err: any) {
-        console.log(`[ERR] ${source.padEnd(28)} -> ${url} (${err.message})`);
+        console.log(`[ERR] ${value.source.padEnd(28)} -> ${url} (${err.message})`);
         isSuccess = false;
       }
     }
@@ -147,10 +161,10 @@ class UrlsAccessed {
     return isSuccess;
   }
 
-  add(raw: any, source: any) {
+  add(raw: any, source: any, el: any) {
     if (!raw || /^(#|mailto:|tel:|javascript:)/.test(raw.trim())) return;
     try {
-      this.urls.set(new URL(raw.trim(), this.pageUrl).href, source);
+      this.urls.set(new URL(raw.trim(), this.pageUrl).href, { source, el });
     } catch {}
   };
   getUrls() {
@@ -178,7 +192,7 @@ async function checkAllLinks(pageUrl: string, options: OptionValues): Promise<bo
 
   // JSON-LD blocks
   const walkJson = (node: any, key = 'JSON-LD') => {
-    if (typeof node === 'string' && /^https?:\/\//.test(node)) urls.add(node, `JSON-LD (${key})`);
+    if (typeof node === 'string' && /^https?:\/\//.test(node)) urls.add(node, `JSON-LD (${key})`, node);
     else if (Array.isArray(node)) node.forEach(item => walkJson(item, key));
     else if (node && typeof node === 'object') Object.entries(node).forEach(([k, v]) => walkJson(v, k));
   };
