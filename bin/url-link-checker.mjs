@@ -31,20 +31,53 @@ const searchfor = [
     // https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element
     { tag: 'a', attr: 'href' },
     { tag: 'a', attr: 'ping', extract: spaceSeparatedTokens },
+    // <applet> was used for java plugins, is deprecated in html5 as not supported in modern browsers
+    // https://html.spec.whatwg.org/multipage/image-maps.html#the-area-element
+    { tag: 'area', attr: 'href' },
+    { tag: 'area', attr: 'ping', extract: spaceSeparatedTokens },
     // https://html.spec.whatwg.org/multipage/media.html#the-audio-element
     { tag: 'audio', attr: 'src' },
+    // https://html.spec.whatwg.org/multipage/semantics.html#the-base-element
+    { tag: 'base', attr: 'href' },
+    // https://html.spec.whatwg.org/multipage/grouping-content.html#the-blockquote-element
+    { tag: 'blockquote', attr: 'cite' },
+    // https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-button-element
+    { tag: 'button', attr: 'formaction' },
+    // https://html.spec.whatwg.org/multipage/grouping-content.html#the-del-element
+    { tag: 'del', attr: 'cite' },
+    // https://html.spec.whatwg.org/multipage/grouping-content.html#the-embed-element
+    { tag: 'embed', attr: 'src' },
+    // https://html.spec.whatwg.org/multipage/grouping-content.html#the-form-element
+    { tag: 'form', attr: 'action' },
     // https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element
     { tag: 'iframe', attr: 'src' },
     // https://html.spec.whatwg.org/multipage/embedded-content.html#the-img-element
     { tag: 'img', attr: 'src', test: isNotDataImage },
     { tag: 'img', attr: 'srcset', extract: srcsetAttribute },
+    // https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-input-element
+    { tag: 'input', attr: 'formaction' },
+    { tag: 'input', attr: 'src' },
+    // https://html.spec.whatwg.org/multipage/grouping-content.html#the-ins-element
+    { tag: 'ins', attr: 'cite' },
+    // https://html.spec.whatwg.org/multipage/semantics.html#the-link-element
     { tag: 'link', attr: 'href' }, // link in head: canonical, sitemap, favicons, stylesheets, preload, prefetch, etc.
     { tag: 'link', attr: 'imagesrcset', extract: srcsetAttribute },
+    // https://html.spec.whatwg.org/multipage/semantics.html#the-meta-element
     { tag: 'meta', attr: 'content', extract: srcsetAttribute, test: isUrl }, // meta: og:url, twitter:url, og:image, etc.
+    // https://html.spec.whatwg.org/multipage/semantics.html#the-object-element
+    { tag: 'object', attr: 'data' },
+    // https://html.spec.whatwg.org/multipage/grouping-content.html#the-q-element
+    { tag: 'q', attr: 'cite' },
+    // https://html.spec.whatwg.org/multipage/scripting.html#the-script-element
     { tag: 'script', attr: 'src' }, // scripts: load js
+    // https://html.spec.whatwg.org/multipage/embedded-content.html#the-source-element
     { tag: 'source', attr: 'src' }, // sources for video/audio/picture
     { tag: 'source', attr: 'srcset', extract: srcsetAttribute }, // sources for video/audio/picture
-    { tag: 'video', attr: 'src' }, // videos
+    // https://html.spec.whatwg.org/multipage/scripting.html#the-track-element
+    { tag: 'track', attr: 'src' },
+    // https://html.spec.whatwg.org/multipage/media.html#the-video-element
+    { tag: 'video', attr: 'src' },
+    { tag: 'video', attr: 'poster' },
 ];
 class UrlsAccessed {
     constructor(pageUrl, options) {
@@ -64,7 +97,7 @@ class UrlsAccessed {
         const cherioLoad = this.cherioLoad;
         searchfor.forEach(({ tag, attr, extract, test }) => {
             const cherioSearch = `${tag}[${attr}]`;
-            const extractFn = extract || ((s) => [s]); // extract the url from the attribute value
+            const extractFn = extract || ((s) => [s.trim()]); // extract the url from the attribute value
             const testFn = test || (() => true); // test if the attribute value is a URL
             cherioLoad(cherioSearch).each((_, el) => {
                 if (cherioLoad(el).attr(attr)) {
