@@ -8,31 +8,48 @@ function getArgs(argv) {
         .name('url-link-checker')
         .usage('node url-link-checker <options>')
         .description('Check all links of a url address')
-        .argument('[url]', 'URL of the page to check');
+        .argument('[url]', 'URL of the page to check')
+        .option('-v, --verbose', 'Enable verbose output');
     program.parse();
     const options = program.opts();
     return { options, url: program.args[0] || 'https://example.com' };
 }
-const srcsetExtract = (srcset) => srcset.split(',').map(s => s.trim().split(/\s+/)[0]);
+// https://html.spec.whatwg.org/multipage/images.html#srcset-attributes
+const srcsetAttribute = (srcset) => srcset.split(',').map(s => s.trim().split(/\s+/)[0]);
+// https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#set-of-space-separated-tokens
+const spaceSeparatedTokens = (srcset) => srcset.split(/\s+/);
 const isUrl = (content) => /^(https?:\/\/)/.test(content.trim());
 const isNotDataImage = (content) => !/^data:image\//.test(content.trim());
+// list of tags and attributes to search for links in the HTML
+// html documentation: https://html.spec.whatwg.org/multipage/
+// stackoverflow: https://stackoverflow.com/questions/2725156/complete-list-of-html-tag-attributes-which-have-a-url-value
+//
 // TODO: missing microdata checks
+// TODO: missing checks of background images in CSS (inline and external)
+// TODO: missing iframe srcdoc checks
 const searchfor = [
-    { tag: 'a', attr: 'href' }, // anchors
-    { tag: 'audio', attr: 'src' }, // audios
-    { tag: 'iframe', attr: 'src' }, // iframes
-    { tag: 'img', attr: 'src', test: isNotDataImage }, // images
-    { tag: 'img', attr: 'srcset', extract: srcsetExtract }, // images
+    // https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element
+    { tag: 'a', attr: 'href' },
+    { tag: 'a', attr: 'ping', extract: spaceSeparatedTokens },
+    // https://html.spec.whatwg.org/multipage/media.html#the-audio-element
+    { tag: 'audio', attr: 'src' },
+    // https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element
+    { tag: 'iframe', attr: 'src' },
+    // https://html.spec.whatwg.org/multipage/embedded-content.html#the-img-element
+    { tag: 'img', attr: 'src', test: isNotDataImage },
+    { tag: 'img', attr: 'srcset', extract: srcsetAttribute },
     { tag: 'link', attr: 'href' }, // link in head: canonical, sitemap, favicons, stylesheets, preload, prefetch, etc.
-    { tag: 'meta', attr: 'content', extract: srcsetExtract, test: isUrl }, // meta: og:url, twitter:url, og:image, etc.
+    { tag: 'link', attr: 'imagesrcset', extract: srcsetAttribute },
+    { tag: 'meta', attr: 'content', extract: srcsetAttribute, test: isUrl }, // meta: og:url, twitter:url, og:image, etc.
     { tag: 'script', attr: 'src' }, // scripts: load js
     { tag: 'source', attr: 'src' }, // sources for video/audio/picture
-    { tag: 'source', attr: 'srcset', extract: srcsetExtract }, // sources for video/audio/picture
+    { tag: 'source', attr: 'srcset', extract: srcsetAttribute }, // sources for video/audio/picture
     { tag: 'video', attr: 'src' }, // videos
 ];
 class UrlsAccessed {
-    constructor(pageUrl) {
+    constructor(pageUrl, options) {
         this.urls = new Map();
+        this.options = options;
         this.pageUrl = pageUrl;
         this.cherioLoad = undefined;
     }
@@ -68,7 +85,9 @@ class UrlsAccessed {
                 let check = await fetch(url, { method: 'HEAD' });
                 if (check.status === 405)
                     check = await fetch(url, { method: 'GET' });
-                console.log(`[${check.status}] ${source.padEnd(28)} -> ${url}`);
+                if (this.options.verbose || check.status !== 200) {
+                    console.log(`[${check.status}] ${source.padEnd(28)} -> ${url}`);
+                }
                 isSuccess = isSuccess && (check.status === 200);
             }
             catch (err) {
@@ -76,6 +95,7 @@ class UrlsAccessed {
                 isSuccess = false;
             }
         }
+        console.log(`\nChecked ${this.urls.size} links.`);
         return isSuccess;
     }
     add(raw, source) {
@@ -96,8 +116,8 @@ class UrlsAccessed {
 }
 // TODO: replace 'any' with a proper type for the 'raw' parameter
 // TODO: replace ! with a proper check for null or undefined values
-async function checkAllLinks(pageUrl) {
-    const urls = new UrlsAccessed(pageUrl);
+async function checkAllLinks(pageUrl, options) {
+    const urls = new UrlsAccessed(pageUrl, options);
     await urls.init();
     const cherioLoad = urls.getCherioLoad();
     if (!cherioLoad) {
@@ -125,7 +145,7 @@ async function checkAllLinks(pageUrl) {
 const { options, url } = getArgs(process.argv);
 console.log('Options:', options);
 console.log('Url:', url);
-const isSuccess = await checkAllLinks(url);
+const isSuccess = await checkAllLinks(url, options);
 if (isSuccess) {
     console.log('SUCCESS: All links are valid.');
     process.exit(0);
