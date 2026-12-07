@@ -26,12 +26,13 @@ function getArgs(argv: string[]): OptionValues {
 
 const srcsetExtract = (srcset: string): string[] => srcset.split(',').map(s => s.trim().split(/\s+/)[0])
 const isUrl = (content: string) => /^(https?:\/\/)/.test(content.trim())
+const isNotDataImage = (content: string) => !/^data:image\//.test(content.trim())
 
 const searchfor = [
   { tag: 'a', attr: 'href' }, // anchors
   { tag: 'audio', attr: 'src' }, // audios
   { tag: 'iframe', attr: 'src' }, // iframes
-  { tag: 'img', attr: 'src' }, // images
+  { tag: 'img', attr: 'src', test: isNotDataImage }, // images
   { tag: 'img', attr: 'srcset', extract: srcsetExtract }, // images
   { tag: 'link', attr: 'href' },  // link in head: canonical, sitemap, favicons, stylesheets, preload, prefetch, etc.
   { tag: 'meta', attr: 'content', extract: srcsetExtract, test: isUrl }, // meta: og:url, twitter:url, og:image, etc.

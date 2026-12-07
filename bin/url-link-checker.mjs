@@ -18,11 +18,12 @@ function getArgs(argv) {
 }
 const srcsetExtract = (srcset) => srcset.split(',').map(s => s.trim().split(/\s+/)[0]);
 const isUrl = (content) => /^(https?:\/\/)/.test(content.trim());
+const isNotDataImage = (content) => !/^data:image\//.test(content.trim());
 const searchfor = [
     { tag: 'a', attr: 'href' }, // anchors
     { tag: 'audio', attr: 'src' }, // audios
     { tag: 'iframe', attr: 'src' }, // iframes
-    { tag: 'img', attr: 'src' }, // images
+    { tag: 'img', attr: 'src', test: isNotDataImage }, // images
     { tag: 'img', attr: 'srcset', extract: srcsetExtract }, // images
     { tag: 'link', attr: 'href' }, // link in head: canonical, sitemap, favicons, stylesheets, preload, prefetch, etc.
     { tag: 'meta', attr: 'content', extract: srcsetExtract, test: isUrl }, // meta: og:url, twitter:url, og:image, etc.
@@ -90,20 +91,14 @@ async function checkAllLinks(pageUrl) {
     }
     urls.extractUrls();
     // 4. JSON-LD blocks
-    const walkJson = (node, key = 'JSON-LD') => {
-        if (typeof node === 'string' && /^https?:\/\//.test(node))
-            urls.add(node, `JSON-LD (${key})`);
-        else if (Array.isArray(node))
-            node.forEach(item => walkJson(item, key));
-        else if (node && typeof node === 'object')
-            Object.entries(node).forEach(([k, v]) => walkJson(v, k));
-    };
-    cherioLoad('script[type="application/ld+json"]').each((_, el) => {
-        try {
-            walkJson(JSON.parse(cherioLoad(el).html()));
-        }
-        catch { }
-    });
+    // const walkJson = (node: any, key = 'JSON-LD') => {
+    //   if (typeof node === 'string' && /^https?:\/\//.test(node)) urls.add(node, `JSON-LD (${key})`);
+    //   else if (Array.isArray(node)) node.forEach(item => walkJson(item, key));
+    //   else if (node && typeof node === 'object') Object.entries(node).forEach(([k, v]) => walkJson(v, k));
+    // };
+    // cherioLoad('script[type="application/ld+json"]').each((_, el) => {
+    //   try { walkJson(JSON.parse(cherioLoad(el).html()!)); } catch {}
+    // });
     // 5. Verify HTTP status for all extracted URLs
     // TODO in generic way: check if the URL is reachable and log the status code
     let error = false;
