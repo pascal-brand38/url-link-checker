@@ -21,6 +21,8 @@ function getArgs(argv: string[]): OptionValues {
   return { options, url: program.args[0] || 'https://example.com' }
 }
 
+// TODO: replace 'any' with a proper type for the 'raw' parameter
+// TODO: replace ! with a proper check for null or undefined values
 async function checkAllLinks(pageUrl: string) {
   const res = await fetch(pageUrl);
   const html = await res.text();
@@ -45,6 +47,10 @@ async function checkAllLinks(pageUrl: string) {
   cherioLoad('img[src], script[src], video[src], source[src], iframe[src]').each((_, el) => {
     const label = cherioLoad(el).attr('itemprop') || el.tagName;
     add(cherioLoad(el).attr('src'), `<${el.tagName}> (${label})`);
+  });
+  cherioLoad('img[srcset], source[srcset]').each((_, el) => {
+    const urls = cherioLoad(el).attr('srcset')!.split(',').map(s => s.trim().split(/\s+/)[0]);
+    urls.forEach(u => add(u, `<${el.tagName}> (srcset)`));
   });
 
   // 3. Microdata itemtype, itemid, and <meta content="...">
@@ -71,14 +77,23 @@ async function checkAllLinks(pageUrl: string) {
   });
 
   // 5. Verify HTTP status for all extracted URLs
+  let error: boolean = false;
   for (const [url, source] of urls) {
     try {
       let check = await fetch(url, { method: 'HEAD' });
       if (check.status === 405) check = await fetch(url, { method: 'GET' });
       console.log(`[${check.status}] ${source.padEnd(28)} -> ${url}`);
+      error = error || (check.status !== 200);
     } catch (err: any) {
       console.log(`[ERR] ${source.padEnd(28)} -> ${url} (${err.message})`);
+      error = true;
     }
+  }
+
+  if (error) {
+    console.log('FAILED: Some links are broken or unreachable.');
+  } else {
+    console.log('SUCCESS: All links are reachable.');
   }
 }
 
