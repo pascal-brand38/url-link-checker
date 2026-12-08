@@ -16,10 +16,11 @@ function getArgs(argv: string[]): OptionValues {
     .argument('[url]', 'URL of the page to check')
     .option('-v, --verbose', 'Enable verbose output')
     .option('--verbose-node', 'Enable verbose output for the node in case of error. To be used for debugging purposes only.')
+    .option('-e, --http-success-codes <code1,code2,...>', 'Set the HTTP error codes to consider as successful. List of codes separated by commas.', '200')
 
   program.parse()
 
-  const options = program.opts()
+  const options = { ...program.opts(), successCodes: program.opts().httpSuccessCodes.split(',').map((code: string) => parseInt(code.trim(), 10)) }
   return { options, url: program.args[0] || 'https://example.com' }
 }
 
@@ -145,13 +146,13 @@ class UrlsAccessed {
       try {
         let check = await fetch(url, { method: 'HEAD' });
         if (check.status === 405) check = await fetch(url, { method: 'GET' });
-        if (this.options.verbose || check.status !== 200) {
+        if (this.options.verbose || !this.options.successCodes.includes(check.status)) {
           console.log(`[${check.status}] ${value.source.padEnd(28)} -> ${url}`);
         }
-        if (this.options.verboseNode && check.status !== 200) {
+        if (this.options.verboseNode && !this.options.successCodes.includes(check.status)) {
           console.log(value.el);
         }
-        isSuccess = isSuccess && (check.status === 200);
+        isSuccess = isSuccess && this.options.successCodes.includes(check.status);
       } catch (err: any) {
         console.log(`[ERR] ${value.source.padEnd(28)} -> ${url} (${err.message})`);
         isSuccess = false;
