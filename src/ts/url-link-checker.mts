@@ -178,7 +178,7 @@ class UrlsAccessed {
   }
 
   add(raw: string, source: string, el: AnyNode) {
-    if (!raw || /^(#|mailto:|tel:|javascript:)/.test(raw.trim())) return;
+    if (!raw || /^(#|mailto:|tel:|javascript:|android-app:|ios-app:)/.test(raw.trim())) return;
     try {
       this.urls.set(new URL(raw.trim(), this.pageUrl).href, { source, el });
     } catch {}

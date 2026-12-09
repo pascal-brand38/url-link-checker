@@ -6,22 +6,26 @@ and links that are not loaded by all the browsers (on `picture` and `srcset`).
 
 Such a tool ensures your website is correct.
 
+```bash
+```
+
 ## Features
 
 - **Comprehensive HTML Link Extraction**: Scans over 25 HTML tag/attribute combinations based on the WHATWG HTML Living Standard (including `href`, `src`, `srcset`, `imagesrcset`, `ping`, `poster`, `cite`, `action`, `formaction`, `data`, and OpenGraph/Twitter `<meta>` tags).
 - **Smart URL Handling**:
   - Resolves relative URLs against the base page URL.
   - Parses multi-URL attributes like `srcset` and space-separated `ping` tokens.
-  - Ignores non-HTTP schemes (`#`, `mailto:`, `tel:`, `javascript:`), inline `data:image/` URIs, and `<link rel="preconnect">` hints.
+  - Ignores non-HTTP schemes (`#`, `mailto:`, `tel:`, `javascript:`), inline `data:image/` URIs,
 - **Resilient HTTP Checking**: Uses lightweight `HEAD` requests to check link availability and automatically falls back to `GET` if a server returns `405 Method Not Allowed`.
 - **Customizable Success Criteria**: Configure which HTTP status codes are treated as valid (defaults to `200`).
 
-## Limitations
+## Current Limitations
 
 - **Single-page only**: Checks links on the target URL only; does not recursively crawl neither linked pages nor sitemap.
 - **Static HTML only**: Does not execute JavaScript, so client-side rendered links are not detected.
 - **No CSS or Microdata parsing**: Ignores URLs inside inline styles and external stylesheets (`background-image`), Microdata attributes (`itemid`, `itemprop`), and `<iframe srcdoc>`.
-- **preconnect** on meta is not checked
+- **No check on** `<link rel="preconnect">` or `<link rel="dns-fetch">`.
+- **Fail on when cross-origin** browser requests are blocked by the server.
 
 ## Prerequisites
 

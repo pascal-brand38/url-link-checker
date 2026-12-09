@@ -159,7 +159,7 @@ class UrlsAccessed {
         return isSuccess;
     }
     add(raw, source, el) {
-        if (!raw || /^(#|mailto:|tel:|javascript:)/.test(raw.trim()))
+        if (!raw || /^(#|mailto:|tel:|javascript:|android-app:|ios-app:)/.test(raw.trim()))
             return;
         try {
             this.urls.set(new URL(raw.trim(), this.pageUrl).href, { source, el });
