@@ -8,13 +8,13 @@ function getArgs(argv) {
         .name('url-link-checker')
         .usage('node url-link-checker <options>')
         .description('Check all links of a url address')
-        .argument('[url]', 'URL of the page to check')
+        .argument('[url]', 'URL of the page to check', ['https://example.com'])
         .option('-v, --verbose', 'Enable verbose output')
         .option('--verbose-node', 'Enable verbose output for the node in case of error. To be used for debugging purposes only.')
-        .option('-e, --http-success-codes <code1,code2,...>', 'Set the HTTP error codes to consider as successful. List of codes separated by commas.', '200');
+        .option('--http-success-codes <code1,code2,...>', 'Set the HTTP error codes to consider as successful. List of codes separated by commas.', '200');
     program.parse();
     const options = { ...program.opts(), successCodes: program.opts().httpSuccessCodes.split(',').map((code) => parseInt(code.trim(), 10)) };
-    return { options, url: program.args[0] || 'https://example.com' };
+    return { options, url: program.args[0] };
 }
 // https://html.spec.whatwg.org/multipage/images.html#srcset-attributes
 const srcsetAttribute = (srcset) => srcset.split(',').map(s => s.trim().split(/\s+/)[0]);
