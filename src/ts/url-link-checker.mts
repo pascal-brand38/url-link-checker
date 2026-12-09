@@ -78,6 +78,7 @@ const searchfor = [
       // ignore preconnect links as this is only the base url that is provided, not the full url of the resource
       // as an example, we may have a preconnect link to "https://fonts.googleapis.com" which returns a 404 when direct linked,
       // but the actual font file is loaded may be "https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxM.woff2"
+      { attr: 'rel', value: 'dns-prefetch' },
       { attr: 'rel', value: 'preconnect' }
     ]
   },
@@ -162,7 +163,7 @@ class UrlsAccessed {
     return isSuccess;
   }
 
-  add(raw: any, source: any, el: any) {
+  add(raw: string, source: string, el: any) {
     if (!raw || /^(#|mailto:|tel:|javascript:)/.test(raw.trim())) return;
     try {
       this.urls.set(new URL(raw.trim(), this.pageUrl).href, { source, el });
