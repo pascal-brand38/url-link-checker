@@ -4,7 +4,7 @@
 // MIT License
 
 import * as cheerio from 'cheerio';
-
+import type { AnyNode } from 'domhandler'
 import { program } from 'commander'
 import type { OptionValues } from 'commander'
 
@@ -102,7 +102,7 @@ const searchfor = [
 ]
 
 class UrlsAccessed {
-  urls: Map<string, { source: string; el: any; }>;
+  urls: Map<string, { source: string; el: AnyNode; }>;
   options: OptionValues;
   pageUrl: string;
   cherioLoad: cheerio.CheerioAPI | undefined;
@@ -154,8 +154,8 @@ class UrlsAccessed {
           console.log(value.el);
         }
         isSuccess = isSuccess && this.options.successCodes.includes(check.status);
-      } catch (err: any) {
-        console.log(`[ERR] ${value.source.padEnd(28)} -> ${url} (${err.message})`);
+      } catch (err: unknown) {
+        console.log(`[ERR] ${value.source.padEnd(28)} -> ${url} (${(err as Error).message})`);
         isSuccess = false;
       }
     }
@@ -163,7 +163,7 @@ class UrlsAccessed {
     return isSuccess;
   }
 
-  add(raw: string, source: string, el: any) {
+  add(raw: string, source: string, el: AnyNode) {
     if (!raw || /^(#|mailto:|tel:|javascript:)/.test(raw.trim())) return;
     try {
       this.urls.set(new URL(raw.trim(), this.pageUrl).href, { source, el });
@@ -178,7 +178,6 @@ class UrlsAccessed {
 }
 
 
-// TODO: replace 'any' with a proper type for the 'raw' parameter
 // TODO: replace ! with a proper check for null or undefined values
 
 async function checkAllLinks(pageUrl: string, options: OptionValues): Promise<boolean> {
@@ -193,7 +192,7 @@ async function checkAllLinks(pageUrl: string, options: OptionValues): Promise<bo
   urls.extractUrls();
 
   // JSON-LD blocks
-  const walkJson = (node: any, key = 'JSON-LD') => {
+  const walkJson = (node: AnyNode, key = 'JSON-LD') => {
     if (typeof node === 'string' && /^https?:\/\//.test(node)) urls.add(node, `JSON-LD (${key})`, node);
     else if (Array.isArray(node)) node.forEach(item => walkJson(item, key));
     else if (node && typeof node === 'object') Object.entries(node).forEach(([k, v]) => walkJson(v, k));

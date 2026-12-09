@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "domhandler": "^6.0.1",
     "typescript": "^7.0.2"
   }
 }
