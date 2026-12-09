@@ -31,6 +31,17 @@ const spaceSeparatedTokens = (srcset: string): string[] => srcset.split(/\s+/)
 const isUrl = (content: string) => /^(https?:\/\/)/.test(content.trim())
 const isNotDataImage = (content: string) => !/^data:image\//.test(content.trim())
 
+const displayDefault = (el: AnyNode, tag: string, attr: string, cheerioLoad: cheerio.CheerioAPI) => `<${tag} ${attr}=...>`
+const displayWithAnotherAttr = (el: AnyNode, tag: string, attr: string, attr2: string, cheerioLoad: cheerio.CheerioAPI) => {
+  const value2 = cheerioLoad(el).attr(attr2)
+  let allAttr = value2 ? `${attr2}="${value2}"` : ''
+  return `<${tag} ${allAttr} ${attr}=...>`
+}
+const displayMeta = (el: AnyNode, tag: string, attr: string, cheerioLoad: cheerio.CheerioAPI) =>
+  displayWithAnotherAttr(el, tag, attr, 'name', cheerioLoad)
+const displayLink = (el: AnyNode, tag: string, attr: string, cheerioLoad: cheerio.CheerioAPI) =>
+  displayWithAnotherAttr(el, tag, attr, 'rel', cheerioLoad)
+
 // list of tags and attributes to search for links in the HTML
 // html documentation: https://html.spec.whatwg.org/multipage/
 // stackoverflow: https://stackoverflow.com/questions/2725156/complete-list-of-html-tag-attributes-which-have-a-url-value
@@ -73,7 +84,7 @@ const searchfor = [
   // https://html.spec.whatwg.org/multipage/semantics.html#the-link-element
   // link in head: canonical, sitemap, favicons, stylesheets, preload, prefetch, etc.
   {
-    tag: 'link', attr: 'href',
+    tag: 'link', attr: 'href', display: displayLink,
     except: [
       // ignore preconnect links as this is only the base url that is provided, not the full url of the resource
       // as an example, we may have a preconnect link to "https://fonts.googleapis.com" which returns a 404 when direct linked,
@@ -84,7 +95,7 @@ const searchfor = [
   },
   { tag: 'link', attr: 'imagesrcset', extract: srcsetAttribute },
   // https://html.spec.whatwg.org/multipage/semantics.html#the-meta-element
-  { tag: 'meta', attr: 'content', extract: srcsetAttribute, test: isUrl }, // meta: og:url, twitter:url, og:image, etc.
+  { tag: 'meta', attr: 'content', extract: srcsetAttribute, test: isUrl, display: displayMeta }, // meta: og:url, twitter:url, og:image, etc.
   // https://html.spec.whatwg.org/multipage/semantics.html#the-object-element
   { tag: 'object', attr: 'data' },
   // https://html.spec.whatwg.org/multipage/grouping-content.html#the-q-element
@@ -105,35 +116,36 @@ class UrlsAccessed {
   urls: Map<string, { source: string; el: AnyNode; }>;
   options: OptionValues;
   pageUrl: string;
-  cherioLoad: cheerio.CheerioAPI | undefined;
+  cheerioLoad: cheerio.CheerioAPI | undefined;
 
   constructor(pageUrl: string, options: OptionValues) {
     this.urls = new Map();
     this.options = options;
     this.pageUrl = pageUrl;
-    this.cherioLoad = undefined;
+    this.cheerioLoad = undefined;
   }
   async init() {
     const res = await fetch(this.pageUrl);
     const html = await res.text();
-    this.cherioLoad = cheerio.load(html);
+    this.cheerioLoad = cheerio.load(html);
   }
 
   extractUrls() {
-    if (!this.cherioLoad) return;
-    const cherioLoad = this.cherioLoad;
+    if (!this.cheerioLoad) return;
+    const cheerioLoad = this.cheerioLoad;
 
-    searchfor.forEach(({ tag, attr, extract, test, except }) => {
+    searchfor.forEach(({ tag, attr, extract, test, display, except }) => {
       const cherioSearch = `${tag}[${attr}]`;
       const extractFn = extract || ((s: string) => [s.trim()]);  // extract the url from the attribute value
       const testFn = test || (() => true);  // test if the attribute value is a URL
-      cherioLoad(cherioSearch).each((_, el) => {
-        if (cherioLoad(el).attr(attr)) {
-          if (except && except.some(e => cherioLoad(el).attr(e.attr) === e.value)) return;  // skip if the element has an attribute that matches the except list
-          const urls = extractFn(cherioLoad(el).attr(attr)!);
+      const displayFn = display || displayDefault;
+      cheerioLoad(cherioSearch).each((_, el) => {
+        if (cheerioLoad(el).attr(attr)) {
+          if (except && except.some(e => cheerioLoad(el).attr(e.attr) === e.value)) return;  // skip if the element has an attribute that matches the except list
+          const urls = extractFn(cheerioLoad(el).attr(attr)!);
           urls.forEach(u => {
             if (testFn(u)) {
-              this.add(u, `<${tag} ${attr}=...>`, el);
+              this.add(u, displayFn(el, tag, attr, cheerioLoad), el);
             }
           });
         }
@@ -172,8 +184,8 @@ class UrlsAccessed {
   getUrls() {
     return this.urls;
   }
-  getCherioLoad() {
-    return this.cherioLoad;
+  getcheerioLoad() {
+    return this.cheerioLoad;
   }
 }
 
@@ -183,8 +195,8 @@ class UrlsAccessed {
 async function checkAllLinks(pageUrl: string, options: OptionValues): Promise<boolean> {
   const urls = new UrlsAccessed(pageUrl, options);
   await urls.init();
-  const cherioLoad = urls.getCherioLoad();
-  if (!cherioLoad) {
+  const cheerioLoad = urls.getcheerioLoad();
+  if (!cheerioLoad) {
     console.error('Failed to load the page content.');
     return false;
   }
@@ -197,8 +209,8 @@ async function checkAllLinks(pageUrl: string, options: OptionValues): Promise<bo
     else if (Array.isArray(node)) node.forEach(item => walkJson(item, key));
     else if (node && typeof node === 'object') Object.entries(node).forEach(([k, v]) => walkJson(v, k));
   };
-  cherioLoad('script[type="application/ld+json"]').each((_, el) => {
-    try { walkJson(JSON.parse(cherioLoad(el).html()!)); } catch {}
+  cheerioLoad('script[type="application/ld+json"]').each((_, el) => {
+    try { walkJson(JSON.parse(cheerioLoad(el).html()!)); } catch {}
   });
 
   return await urls.checkLinks();
