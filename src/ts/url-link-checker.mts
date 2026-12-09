@@ -20,7 +20,7 @@ function getArgs(argv: string[]): OptionValues {
 
   program.parse()
 
-  const options = { ...program.opts(), successCodes: program.opts().httpSuccessCodes.split(',').map((code: string) => parseInt(code.trim(), 10)) }
+  const options = program.opts()
   return { options, url: program.args[0] }
 }
 
@@ -115,12 +115,14 @@ const searchfor = [
 class UrlsAccessed {
   urls: Map<string, { source: string; el: AnyNode; }>;
   options: OptionValues;
+  successCodes: number[];
   pageUrl: string;
   cheerioLoad: cheerio.CheerioAPI | undefined;
 
   constructor(pageUrl: string, options: OptionValues) {
     this.urls = new Map();
     this.options = options;
+    this.successCodes = options.httpSuccessCodes.split(',').map((code: string) => parseInt(code.trim(), 10));
     this.pageUrl = pageUrl;
     this.cheerioLoad = undefined;
   }
@@ -159,13 +161,13 @@ class UrlsAccessed {
       try {
         let check = await fetch(url, { method: 'HEAD' });
         if (check.status === 405) check = await fetch(url, { method: 'GET' });
-        if (this.options.verbose || !this.options.successCodes.includes(check.status)) {
+        if (this.options.verbose || !this.successCodes.includes(check.status)) {
           console.log(`[${check.status}] ${value.source.padEnd(28)} -> ${url}`);
         }
-        if (this.options.verboseNode && !this.options.successCodes.includes(check.status)) {
+        if (this.options.verboseNode && !this.successCodes.includes(check.status)) {
           console.log(value.el);
         }
-        isSuccess = isSuccess && this.options.successCodes.includes(check.status);
+        isSuccess = isSuccess && this.successCodes.includes(check.status);
       } catch (err: unknown) {
         console.log(`[ERR] ${value.source.padEnd(28)} -> ${url} (${(err as Error).message})`);
         isSuccess = false;
@@ -217,8 +219,6 @@ async function checkAllLinks(pageUrl: string, options: OptionValues): Promise<bo
 }
 
 const { options, url } = getArgs(process.argv)
-console.log('Options:', options);
-console.log('Url:', url);
 const isSuccess = await checkAllLinks(url, options);
 
 if (isSuccess) {
