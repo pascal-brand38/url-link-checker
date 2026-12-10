@@ -1,7 +1,7 @@
 {
   "name": "url-link-checker",
   "version": "1.0.0",
-  "description": "Check all links (images, a, json-ld, canonical,...) of a urls",
+  "description": "Validate all HTML links on a webpage from the command line",
   "homepage": "https://github.com/pascal-brand38/site-link-checker#readme",
   "bugs": {
     "url": "https://github.com/pascal-brand38/site-link-checker/issues"
@@ -26,5 +26,8 @@
     "@types/node": "^26.6.11",
     "domhandler": "^6.0.1",
     "typescript": "^7.0.2"
-  }
+  },
+  "files": [
+    "bin/**"
+  ]
 }
