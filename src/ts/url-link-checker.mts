@@ -13,7 +13,7 @@ function getArgs(argv: string[]): OptionValues {
     .name('url-link-checker')
     .usage('node url-link-checker <options>')
     .description('Check all links of a url address')
-    .argument('[url]', 'URL of the page to check', ['https://example.com'])
+    .argument('[url]', 'URL of the page to check')
     .option('-v, --verbose', 'Enable verbose output')
     .option('--verbose-node', 'Enable verbose output for the node in case of error. To be used for debugging purposes only.')
     .option('--http-success-codes <code1,code2,...>', 'Set the HTTP error codes to consider as successful. List of codes separated by commas.', '200')
@@ -21,7 +21,7 @@ function getArgs(argv: string[]): OptionValues {
   program.parse()
 
   const options = program.opts()
-  return { options, url: program.args[0] }
+  return { options, url: program.args[0] || 'https://example.com' }
 }
 
 // https://html.spec.whatwg.org/multipage/images.html#srcset-attributes
